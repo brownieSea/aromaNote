@@ -2024,6 +2024,8 @@ async function captureRecipe() {
   btn.style.pointerEvents = 'none';
   toast('이미지 저장 중...');
 
+  const liveBar = document.getElementById('d-fav-btn')?.parentElement;
+  if (liveBar) liveBar.style.visibility = 'hidden';
   try {
     const target = document.getElementById('page-recipe-detail');
     const canvas = await html2canvas(target, {
@@ -2041,8 +2043,8 @@ async function captureRecipe() {
         pg.style.height = 'auto';
         pg.style.paddingBottom = '40px';
         // 제목 옆 버튼들 제거
-        const hero = pg.querySelector('.detail-hero');
-        const bar = hero && hero.querySelector('div[style*="position:absolute"]');
+        const b0 = doc.getElementById('d-fav-btn');
+        const bar = b0 && b0.parentElement;
         if (bar) bar.remove();
         // 하단 여백
         const sp = doc.createElement('div');
@@ -2061,6 +2063,7 @@ async function captureRecipe() {
     console.error(e);
     toast('캡쳐 중 오류가 발생했어요');
   } finally {
+    if (liveBar) liveBar.style.visibility = '';
     btn.style.opacity = '';
     btn.style.pointerEvents = '';
   }
