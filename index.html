@@ -133,6 +133,7 @@ body { font-family: var(--sans); color: var(--text-1); }
 
 .chip-row { display: flex; gap: 7px; overflow-x: auto; padding: 10px 18px 0; }
 .chip-row::-webkit-scrollbar { height: 0; }
+#category-chips { flex-wrap: wrap; overflow-x: visible; }
 .chip {
   flex-shrink: 0; font-size: 12px; padding: 5px 13px;
   border-radius: 20px; border: 1px solid var(--border2);
@@ -758,8 +759,12 @@ body { font-family: var(--sans); color: var(--text-1); }
       <button class="chip"    id="filter-fav-btn"    onclick="setRecipeMode('fav',this)">즐겨찾기</button>
     </div>
     <div class="chip-row" id="category-chips"></div>
-    <div style="padding:8px 18px 0;font-size:12px;color:var(--text-3)">
-      총 <span id="recipe-count-label" style="font-weight:500;color:var(--text-2)">0개</span>
+    <div style="padding:8px 18px 0;font-size:12px;color:var(--text-3);display:flex;align-items:center;justify-content:space-between">
+      <span>총 <span id="recipe-count-label" style="font-weight:500;color:var(--text-2)">0개</span></span>
+      <span id="sort-toggle" style="display:flex;gap:4px">
+        <button class="chip on" id="sort-name-btn" onclick="setRecipeSort('name')" style="padding:3px 10px;font-size:11px">이름순</button>
+        <button class="chip" id="sort-recent-btn" onclick="setRecipeSort('recent')" style="padding:3px 10px;font-size:11px">등록순</button>
+      </span>
     </div>
     <div class="recipe-list" id="recipe-list"></div>
     <div style="height:8px"></div>
@@ -1239,6 +1244,7 @@ const OIL_OF_DAY = [
 const ADMIN_UIDS = ['ohu']; // 모든 레시피 볼 수 있는 관리자
 
 let state = {
+  recipeSort  : 'name',
   user        : null,
   recipes     : [],
   oils        : [],
@@ -1810,7 +1816,8 @@ function renderRecipeList(filter='', categoryFilter='전체') {
   const uid = state.user?.uid || '';
   const isAdmin = ADMIN_UIDS.includes(uid);
   // 가나다 순 정렬
-  let list = [...state.recipes].sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+  let list = [...state.recipes];
+  if (state.recipeSort !== 'recent') list.sort((a, b) => a.title.localeCompare(b.title, 'ko'));
   // private 필터링 — 본인 + 관리자만 볼 수 있음
   list = list.filter(r => {
     if (!r.private || r.private === 'false') return true;
@@ -1883,6 +1890,13 @@ let _activeCategoryFilter = '전체';
 function onRecipeSearch(q) {
   clearTimeout(_recipeSearchTimer);
   _recipeSearchTimer = setTimeout(() => renderRecipeList(q, _activeCategoryFilter), 250);
+}
+
+function setRecipeSort(mode) {
+  state.recipeSort = mode;
+  document.getElementById('sort-name-btn').classList.toggle('on', mode === 'name');
+  document.getElementById('sort-recent-btn').classList.toggle('on', mode === 'recent');
+  renderRecipeList(document.getElementById('recipe-search').value, _activeCategoryFilter);
 }
 
 function filterRecipes(cat, el) {
@@ -2014,9 +2028,25 @@ async function captureRecipe() {
       backgroundColor: '#f5f4f1',
       scale: 2,
       useCORS: true,
-      scrollY: -window.scrollY,
-      windowWidth: target.scrollWidth,
-      windowHeight: target.scrollHeight,
+      width: target.clientWidth,
+      height: target.scrollHeight + 40,
+      windowWidth: target.clientWidth,
+      windowHeight: target.scrollHeight + 40,
+      scrollX: 0, scrollY: 0,
+      onclone: (doc) => {
+        const pg = doc.getElementById('page-recipe-detail');
+        pg.style.overflow = 'visible';
+        pg.style.height = 'auto';
+        pg.style.paddingBottom = '40px';
+        // 제목 옆 버튼들 제거
+        const hero = pg.querySelector('.detail-hero');
+        const bar = hero && hero.querySelector('div[style*="position:absolute"]');
+        if (bar) bar.remove();
+        // 하단 여백
+        const sp = doc.createElement('div');
+        sp.style.height = '40px';
+        pg.appendChild(sp);
+      },
     });
 
     // 다운로드
@@ -2044,7 +2074,18 @@ async function shareRecipe() {
   // text에 URL 포함 — 앱마다 url 파라미터 처리가 달라서 text에도 넣음
   const shareText  = '🌿 ' + r.title + '\n' + shareUrl;
 
+  // 공유 시 링크도 클립보드에 자동 복사
+  let copied = false;
+  try { await navigator.clipboard.writeText(shareUrl); copied = true; } catch(e) {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = shareUrl; document.body.appendChild(ta); ta.select();
+      copied = document.execCommand('copy'); document.body.removeChild(ta);
+    } catch(e) {}
+  }
   if (navigator.share) {
+    if (copied) toast('링크가 복사됐어요 🔗');
     try {
       await navigator.share({
         title: shareTitle,
@@ -2055,19 +2096,8 @@ async function shareRecipe() {
       if (e.name === 'AbortError') return;
     }
   }
-  // fallback — URL 클립보드 복사
-  const copyText = shareText;
-  if (navigator.clipboard) {
-    await navigator.clipboard.writeText(copyText).catch(() => {});
-  } else {
-    const el = document.createElement('textarea');
-    el.value = copyText;
-    document.body.appendChild(el);
-    el.select();
-    document.execCommand('copy');
-    document.body.removeChild(el);
-  }
-  toast('링크가 복사됐어요! 카톡에 붙여넣기 하세요 🔗');
+  // fallback — 이미 복사됨
+  toast(copied ? '링크가 복사됐어요! 카톡에 붙여넣기 하세요 🔗' : '링크 복사에 실패했어요');
 }
 
 async function toggleFav() {
@@ -2104,6 +2134,8 @@ function openAddRecipeForm() {
   populateFormSelects();
   state.prevPage = state.page;
   showPage('page-recipe-form');
+  const fp = document.getElementById('page-recipe-form'); if (fp) fp.scrollTop = 0;
+  setTimeout(() => { if (fp) fp.scrollTop = 0; window.scrollTo(0, 0); }, 50);
 }
 
 function clearForm() {
@@ -2812,6 +2844,9 @@ function goTab(tab) {
 }
 
 function showPage(pageId) {
+  if (['page-recipe-form','page-recipe-detail','page-oil-detail'].includes(pageId)) {
+    const pg = document.getElementById(pageId); if (pg) pg.scrollTop = 0;
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById(pageId).classList.add('active');
   state.page = pageId;
