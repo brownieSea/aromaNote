@@ -2382,16 +2382,30 @@ const OIL_ICONS = { '라벤더':'🌸','페퍼민트':'🌿','레몬':'🍋','�
 const OIL_ICON_DEFAULT = '💧';
 
 // ── 오일 이미지 헬퍼 ─────────────────────────────────────────
-function oilImgUrl(name) {
+function imgFail(img) {
+  const id = img.dataset.fid;
+  if (id && !img.dataset.retry) {
+    img.dataset.retry = '1';
+    img.src = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w200';
+    return;
+  }
+  const span = document.createElement('span');
+  span.textContent = img.dataset.fb || '💧';
+  span.style.fontSize = '18px';
+  img.replaceWith(span);
+}
+
+function oilImgUrl(name, w) {
   const id = state.oilImages[name];
   if (!id) return null;
-  return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w200';
+  // lh3 주소는 리다이렉트/속도 제한이 적어 빠름 (실패 시 imgFail에서 drive 주소로 재시도)
+  return 'https://lh3.googleusercontent.com/d/' + id + '=w' + (w || 100);
 }
 
 function oilImgEl(name, size='36px', radius='9px') {
   const url = oilImgUrl(name);
   if (url) {
-    return `<img src="${url}" alt="${name}" style="width:${size};height:${size};border-radius:${radius};object-fit:cover;display:block;">`;
+    return `<img src="${url}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFail(this)" data-fid="${state.oilImages[name]}" data-fb="${OIL_ICONS[name]||OIL_ICON_DEFAULT}" style="width:${size};height:${size};border-radius:${radius};object-fit:cover;display:block;">`;
   }
   return `<span style="font-size:calc(${size} * 0.5)">${OIL_ICONS[name]||OIL_ICON_DEFAULT}</span>`;
 }
@@ -2497,9 +2511,9 @@ function openOilDetail(oil, fromPage) {
   }
   // fromPage === null 이면 기존 state.prevPage 유지
   const odImgWrap = document.getElementById('od-img-wrap');
-  const odUrl = oilImgUrl(oil.name_ko);
+  const odUrl = oilImgUrl(oil.name_ko, 400);
   if (odUrl) {
-    odImgWrap.innerHTML = `<img src="${odUrl}" alt="${oil.name_ko}">`;
+    odImgWrap.innerHTML = `<img src="${odUrl}" alt="" referrerpolicy="no-referrer" onerror="imgFail(this)" data-fid="${state.oilImages[oil.name_ko]}">`;
   } else {
     odImgWrap.innerHTML = `<div class="od-emoji">${OIL_ICONS[oil.name_ko] || OIL_ICON_DEFAULT}</div>`;
   }
@@ -2975,7 +2989,7 @@ function renderGlobalResults(q) {
       const sn = _snippet([o.keyword, o.desc_short, o.benefits_summary, o.benefits, o.description, o.scent].join(' / '), terms);
       h += '<div style="' + row + '" onclick="openOilDetail(\'' + o.name_ko.replace(/'/g, "\\'") + '\',\'page-search\')">' +
         '<div style="width:42px;height:42px;border-radius:10px;background:var(--bg);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center">' +
-        (img ? '<img src="' + img + '" style="width:100%;height:100%;object-fit:cover">' : '💧') + '</div>' +
+        (img ? '<img src="' + img + '" loading="lazy" referrerpolicy="no-referrer" onerror="imgFail(this)" data-fid="' + state.oilImages[o.name_ko] + '" style="width:100%;height:100%;object-fit:cover">' : '💧') + '</div>' +
         '<div style="min-width:0;flex:1"><div style="font-size:14px;font-weight:500">' + _esc(o.name_ko) +
         ' <span style="font-size:11px;color:var(--text-3);font-weight:400">' + _esc(o.name_en) + '</span></div>' +
         (sn ? '<div style="font-size:12px;color:var(--text-3);margin-top:2px;line-height:1.4">' + sn + '</div>' : '') + '</div></div>';
