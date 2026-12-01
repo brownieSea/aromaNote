@@ -1876,7 +1876,10 @@ function renderRecipeList(filter='', categoryFilter='전체') {
     <div class="rl-item" onclick="openRecipeDetail('${r.id}')">
       <div class="rl-top">
         <div class="rl-title">${r.title}${r.private === 'true' ? ' <span style="font-size:10px;background:var(--amber-l);color:var(--amber);padding:2px 7px;border-radius:10px;font-weight:500;vertical-align:middle">비공개</span>' : ''}</div>
-        <span class="badge badge-blue">${r.method||''}</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          ${(r.source||'').trim() === uid.trim() && uid ? `<button onclick="event.stopPropagation();toggleRecipePrivate('${r.id}')" title="공개/비공개 전환" style="border:1px solid var(--border2);background:${r.private==='true'?'var(--amber-l)':'var(--surface)'};color:${r.private==='true'?'var(--amber)':'var(--text-3)'};border-radius:12px;padding:2px 9px;font-size:11px;cursor:pointer;font-family:var(--sans);white-space:nowrap">${r.private==='true'?'🔒 비공개':'🌐 공개'}</button>` : ''}
+          <span class="badge badge-blue">${r.method||''}</span>
+        </div>
       </div>
       <div class="rl-meta">
         <span>${r.category||''}</span>
@@ -2014,6 +2017,24 @@ function editRecipe() {
 
   state.prevPage = state.page;
   showPage('page-recipe-form');
+}
+
+async function toggleRecipePrivate(id) {
+  const r = state.recipes.find(x => x.id === id);
+  if (!r) return;
+  const next = r.private === 'true' ? 'false' : 'true';
+  r.private = next;
+  toast(next === 'true' ? '🔒 비공개로 바꿨어요' : '🌐 공개로 바꿨어요');
+  renderRecipeList(document.getElementById('recipe-search').value, _activeCategoryFilter);
+  try {
+    const res = await api({ action: 'updateRecipe' }, 'POST', { id: id, private: next, uid: state.user?.uid });
+    if (!res.success) throw new Error(res.error || '');
+    localStorage.setItem('an_cache', JSON.stringify({ categories: state.categories, oils: state.oils, recipes: state.recipes, oilImages: state.oilImages }));
+  } catch(e) {
+    r.private = next === 'true' ? 'false' : 'true';
+    toast('변경 실패: 다시 시도해 주세요');
+    renderRecipeList(document.getElementById('recipe-search').value, _activeCategoryFilter);
+  }
 }
 
 async function captureRecipe() {
