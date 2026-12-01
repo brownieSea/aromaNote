@@ -1371,6 +1371,7 @@ async function afterLogin() {
       if (c.oilImages)  state.oilImages  = c.oilImages;
     } catch(e) {}
     renderAll();  // 먼저 렌더
+    restoreView();
     hideLoading();  // 그 다음 로딩 숨기기 (깜빡임 방지)
     loadAllData();  // 백그라운드 갱신
     return;
@@ -1382,6 +1383,7 @@ async function afterLogin() {
   hideSkeleton();
   hideLoading();
   renderAll();
+  restoreView();
 }
 
 async function loadAllData() {
@@ -3010,6 +3012,41 @@ function renderGlobalResults(q) {
 }
 
 function focusSearch() { openSearch(); }
+
+// ============================================================
+//  새로고침 시 현재 페이지 복원
+// ============================================================
+let _curOilName = null;
+function saveView() {
+  try {
+    const pg = state.page;
+    let v = null;
+    if (TAB_PAGES[pg]) v = { p: 'tab', v: pg };
+    else if (pg === 'page-recipe-detail') v = { p: 'recipe', id: document.getElementById('d-fav-btn').dataset.id, prev: state.prevPage };
+    else if (pg === 'page-oil-detail' && _curOilName) v = { p: 'oil', name: _curOilName, prev: state.prevPage };
+    else if (pg === 'page-search') v = { p: 'search', origin: _searchOrigin };
+    else if (pg === 'page-help') v = { p: 'help' };
+    if (v) sessionStorage.setItem('an_view', JSON.stringify(v));
+  } catch(e) {}
+}
+function restoreView() {
+  try {
+    if (new URLSearchParams(location.search).get('recipe')) return;
+    const v = JSON.parse(sessionStorage.getItem('an_view') || 'null');
+    if (!v) return;
+    if (v.p === 'tab' && v.v !== 'home') goTab(v.v);
+    else if (v.p === 'recipe' && state.recipes.find(r => r.id === v.id)) openRecipeDetail(v.id, v.prev || 'recipes');
+    else if (v.p === 'oil') { const o = state.oils.find(x => x.name_ko === v.name); if (o) openOilDetail(o, v.prev || 'oils'); }
+    else if (v.p === 'search') { _searchOrigin = v.origin || 'home'; openSearch(); }
+    else if (v.p === 'help') showPage('page-help');
+  } catch(e) {}
+}
+(function() {
+  const wrap = (name, pre) => { const f = window[name]; window[name] = function() { if (pre) pre.apply(null, arguments); const r = f.apply(this, arguments); saveView(); return r; }; };
+  wrap('goTab'); wrap('showPage'); wrap('goBack');
+  wrap('openRecipeDetail'); wrap('openSearch');
+  wrap('openOilDetail', function(o) { const x = typeof o === 'string' ? state.oils.find(q => q.key === o || q.name_ko === o) : o; if (x) _curOilName = x.name_ko; });
+})();
 
 // ============================================================
 //  Toast
